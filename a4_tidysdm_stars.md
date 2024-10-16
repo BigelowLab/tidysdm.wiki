@@ -100,26 +100,22 @@ area projection would be desirable…
 
 ``` r
 library(pastclim)
-download_dataset(dataset = "WorldClim_2.1_10m")
-#> [1] TRUE
+ok <- download_dataset(dataset = "WorldClim_2.1_10m")
 land_mask <-
   get_land_mask(time_ce = 1985, dataset = "WorldClim_2.1_10m") |>
   stars::st_as_stars()
 
 # Iberia peninsula extension
 iberia_poly <-
-  terra::vect(
+  sf::st_as_sfc(
     "POLYGON((-9.8 43.3,-7.8 44.1,-2.0 43.7,3.6 42.5,3.8 41.5,1.3 40.8,0.3 39.5,
      0.9 38.6,-0.4 37.5,-1.6 36.7,-2.3 36.3,-4.1 36.4,-4.5 36.4,-5.0 36.1,
     -5.6 36.0,-6.3 36.0,-7.1 36.9,-9.5 36.6,-9.4 38.0,-10.6 38.9,-9.5 40.8,
-    -9.8 43.3))"
-  ) |>
-  sf::st_as_sf() |>
-  sf::st_set_crs(sf::st_crs(land_mask))
-
+    -9.8 43.3))" , crs = sf::st_crs(land_mask)
+  ) 
 land_mask <- sf::st_crop(land_mask, iberia_poly)
 # and mask to the polygon
-land_mask <- land_mask[iberia_poly] # mask(land_mask, iberia_poly)
+land_mask <- land_mask[iberia_poly] 
 ```
 
 ``` r
@@ -201,10 +197,11 @@ covering the same geographic region of the Iberian peninsula from GBIF
 
 ``` r
 library(rgbif)
-occ_download_get(key = "0121761-240321170329656", path = tempdir())
+ok = occ_download_get(key = "0121761-240321170329656", path = tempdir())
 library(readr)
 backg_distrib <- readr::read_delim(file.path(tempdir(), 
-                                             "0121761-240321170329656.zip"))
+                                             "0121761-240321170329656.zip"),
+                                   show_col_types = FALSE)
 # keep the necessary columns
 lacertidae_background <- backg_distrib %>% 
   select(gbifID, decimalLatitude, decimalLongitude) %>%
@@ -223,6 +220,7 @@ cell is to be used as a background point):
 land_mask_vec = st_as_sf(land_mask)
 agg <- aggregate(lacertidae_background, land_mask_vec, FUN = length)
 lacertidae_background_raster = st_rasterize(agg)
+names(lacertidae_background_raster) <- "Lacertidae observation density"
 pal = terra::map.pal("viridis", 100)
 plot(lacertidae_background_raster, 
      col = pal, 
@@ -330,7 +328,7 @@ an issue for several types of models. We can inspect the correlation
 among variables with:
 
 ``` r
-pairs(climate_present[suggested_vars] |> as("SpatRaster"))
+pairs(climate_present[suggested_vars])
 ```
 
 ![](a4_tidysdm_stars_files/figure-gfm/unnamed-chunk-7-1.png)<!-- -->
@@ -341,7 +339,6 @@ correlation (e.g. 0.7) with:
 
 ``` r
 climate_present <- climate_present[suggested_vars]
-
 vars_uncor <- filter_collinear(climate_present, cutoff = 0.7, method = "cor_caret")
 vars_uncor
 #> [1] "bio15" "bio05" "bio13" "bio06"
@@ -456,15 +453,15 @@ lacerta_models <-
   )
 #> i    No tuning parameters. `fit_resamples()` will be attempted
 #> i 1 of 4 resampling: default_glm
-#> ✔ 1 of 4 resampling: default_glm (243ms)
+#> ✔ 1 of 4 resampling: default_glm (264ms)
 #> i 2 of 4 tuning:     default_rf
 #> i Creating pre-processing data to finalize unknown parameter: mtry
-#> ✔ 2 of 4 tuning:     default_rf (996ms)
+#> ✔ 2 of 4 tuning:     default_rf (1.1s)
 #> i 3 of 4 tuning:     default_gbm
 #> i Creating pre-processing data to finalize unknown parameter: mtry
-#> ✔ 3 of 4 tuning:     default_gbm (4.7s)
+#> ✔ 3 of 4 tuning:     default_gbm (5.4s)
 #> i 4 of 4 tuning:     default_maxent
-#> ✔ 4 of 4 tuning:     default_maxent (1.5s)
+#> ✔ 4 of 4 tuning:     default_maxent (1.9s)
 ```
 
 Note that `workflow_set` correctly detects that we have no tuning
@@ -544,7 +541,7 @@ of taking the mean of the predictions from each model).
 prediction_present <- predict_raster(lacerta_ensemble, climate_present)
 ggplot() +
   geom_stars(data = prediction_present, aes(fill = mean)) +
-  scale_fill_terrain_c() +
+  tidyterra::scale_fill_terrain_c() +
   # plot presences used in the model
   geom_sf(data = lacerta_thin %>% filter(class == "presence"))
 ```
@@ -564,7 +561,7 @@ prediction_present_boyce <- predict_raster(lacerta_ensemble, climate_present,
 )
 ggplot() +
   geom_stars(data = prediction_present_boyce, aes(fill = median)) +
-  scale_fill_terrain_c() +
+  tidyterra::scale_fill_terrain_c() +
   geom_sf(data = lacerta_thin %>% filter(class == "presence"))
 ```
 
@@ -609,8 +606,7 @@ emissions) at the same resolution as the present day data (10
 arc-minutes). We first download the data:
 
 ``` r
-download_dataset("WorldClim_2.1_HadGEM3-GC31-LL_ssp245_10m")
-#> [1] TRUE
+ok = download_dataset("WorldClim_2.1_HadGEM3-GC31-LL_ssp245_10m")
 ```
 
 Let’s see what times are available:
@@ -654,7 +650,7 @@ prediction_future <- predict_raster(lacerta_ensemble, climate_future)
 
 ggplot() +
   geom_stars(data = prediction_future, aes(fill = mean)) +
-  scale_fill_terrain_c()
+  tidyterra::scale_fill_terrain_c()
 ```
 
 ![](a4_tidysdm_stars_files/figure-gfm/plot_future-1.png)<!-- -->
@@ -842,19 +838,19 @@ for (i_repeat in 1:3) {
 }
 #> i    No tuning parameters. `fit_resamples()` will be attempted
 #> i 1 of 2 resampling: default_glm
-#> ✔ 1 of 2 resampling: default_glm (305ms)
+#> ✔ 1 of 2 resampling: default_glm (299ms)
 #> i 2 of 2 tuning:     default_maxent
-#> ✔ 2 of 2 tuning:     default_maxent (8.3s)
+#> ✔ 2 of 2 tuning:     default_maxent (5.8s)
 #> i    No tuning parameters. `fit_resamples()` will be attempted
 #> i 1 of 2 resampling: default_glm
-#> ✔ 1 of 2 resampling: default_glm (284ms)
+#> ✔ 1 of 2 resampling: default_glm (327ms)
 #> i 2 of 2 tuning:     default_maxent
-#> ✔ 2 of 2 tuning:     default_maxent (8s)
+#> ✔ 2 of 2 tuning:     default_maxent (5.4s)
 #> i    No tuning parameters. `fit_resamples()` will be attempted
 #> i 1 of 2 resampling: default_glm
-#> ✔ 1 of 2 resampling: default_glm (287ms)
+#> ✔ 1 of 2 resampling: default_glm (315ms)
 #> i 2 of 2 tuning:     default_maxent
-#> ✔ 2 of 2 tuning:     default_maxent (8.5s)
+#> ✔ 2 of 2 tuning:     default_maxent (6s)
 ```
 
 Now we can create a `repeat_ensemble` from the list:
@@ -893,7 +889,7 @@ lacerta_rep_ens <- predict_raster(lacerta_rep_ens, climate_present,
 )
 ggplot() +
   geom_stars(data = lacerta_rep_ens, aes(fill = median)) +
-  scale_fill_terrain_c()
+  tidyterra::scale_fill_terrain_c()
 ```
 
 ![](a4_tidysdm_stars_files/figure-gfm/unnamed-chunk-25-1.png)<!-- -->

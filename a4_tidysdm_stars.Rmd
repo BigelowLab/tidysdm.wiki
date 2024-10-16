@@ -97,25 +97,22 @@ area projection would be desirable...
 
 ```{r land_mask, eval= download_data, message = FALSE, warning = FALSE}
 library(pastclim)
-download_dataset(dataset = "WorldClim_2.1_10m")
+ok <- download_dataset(dataset = "WorldClim_2.1_10m")
 land_mask <-
   get_land_mask(time_ce = 1985, dataset = "WorldClim_2.1_10m") |>
   stars::st_as_stars()
 
 # Iberia peninsula extension
 iberia_poly <-
-  terra::vect(
+  sf::st_as_sfc(
     "POLYGON((-9.8 43.3,-7.8 44.1,-2.0 43.7,3.6 42.5,3.8 41.5,1.3 40.8,0.3 39.5,
      0.9 38.6,-0.4 37.5,-1.6 36.7,-2.3 36.3,-4.1 36.4,-4.5 36.4,-5.0 36.1,
     -5.6 36.0,-6.3 36.0,-7.1 36.9,-9.5 36.6,-9.4 38.0,-10.6 38.9,-9.5 40.8,
-    -9.8 43.3))"
-  ) |>
-  sf::st_as_sf() |>
-  sf::st_set_crs(sf::st_crs(land_mask))
-
+    -9.8 43.3))" , crs = sf::st_crs(land_mask)
+  ) 
 land_mask <- sf::st_crop(land_mask, iberia_poly)
 # and mask to the polygon
-land_mask <- land_mask[iberia_poly] # mask(land_mask, iberia_poly)
+land_mask <- land_mask[iberia_poly] 
 ```
 
 
@@ -186,10 +183,11 @@ covering the same geographic region of the Iberian peninsula from GBIF
 
 ```{r download_background, eval=FALSE}
 library(rgbif)
-occ_download_get(key = "0121761-240321170329656", path = tempdir())
+ok = occ_download_get(key = "0121761-240321170329656", path = tempdir())
 library(readr)
 backg_distrib <- readr::read_delim(file.path(tempdir(), 
-                                             "0121761-240321170329656.zip"))
+                                             "0121761-240321170329656.zip"),
+                                   show_col_types = FALSE)
 # keep the necessary columns
 lacertidae_background <- backg_distrib %>% 
   select(gbifID, decimalLatitude, decimalLongitude) %>%
@@ -216,6 +214,7 @@ cell is to be used as a background point):
 land_mask_vec = st_as_sf(land_mask)
 agg <- aggregate(lacertidae_background, land_mask_vec, FUN = length)
 lacertidae_background_raster = st_rasterize(agg)
+names(lacertidae_background_raster) <- "Lacertidae observation density"
 pal = terra::map.pal("viridis", 100)
 plot(lacertidae_background_raster, 
      col = pal, 
@@ -311,8 +310,7 @@ an issue for several types of models. We can inspect the correlation
 among variables with:
 
 ```{r, fig.width=7, fig.height=8}
-pairs(climate_present[suggested_vars] |> as("SpatRaster"))
-
+pairs(climate_present[suggested_vars])
 ```
 
 We can see that some variables have rather high correlation (e.g. bio05
@@ -321,7 +319,6 @@ correlation (e.g. 0.7) with:
 
 ```{r choose_var_cor_keep}
 climate_present <- climate_present[suggested_vars]
-
 vars_uncor <- filter_collinear(climate_present, cutoff = 0.7, method = "cor_caret")
 vars_uncor
 ```
@@ -465,7 +462,7 @@ of taking the mean of the predictions from each model).
 prediction_present <- predict_raster(lacerta_ensemble, climate_present)
 ggplot() +
   geom_stars(data = prediction_present, aes(fill = mean)) +
-  scale_fill_terrain_c() +
+  tidyterra::scale_fill_terrain_c() +
   # plot presences used in the model
   geom_sf(data = lacerta_thin %>% filter(class == "presence"))
 ```
@@ -483,7 +480,7 @@ prediction_present_boyce <- predict_raster(lacerta_ensemble, climate_present,
 )
 ggplot() +
   geom_stars(data = prediction_present_boyce, aes(fill = median)) +
-  scale_fill_terrain_c() +
+  tidyterra::scale_fill_terrain_c() +
   geom_sf(data = lacerta_thin %>% filter(class == "presence"))
 ```
 
@@ -525,7 +522,7 @@ emissions) at the same resolution as the present day data (10
 arc-minutes). We first download the data:
 
 ```{r eval=download_data}
-download_dataset("WorldClim_2.1_HadGEM3-GC31-LL_ssp245_10m")
+ok = download_dataset("WorldClim_2.1_HadGEM3-GC31-LL_ssp245_10m")
 ```
 
 Let's see what times are available:
@@ -569,7 +566,7 @@ prediction_future <- predict_raster(lacerta_ensemble, climate_future)
 
 ggplot() +
   geom_stars(data = prediction_future, aes(fill = mean)) +
-  scale_fill_terrain_c()
+  tidyterra::scale_fill_terrain_c()
 ```
 
 
@@ -763,5 +760,5 @@ lacerta_rep_ens <- predict_raster(lacerta_rep_ens, climate_present,
 )
 ggplot() +
   geom_stars(data = lacerta_rep_ens, aes(fill = median)) +
-  scale_fill_terrain_c()
+  tidyterra::scale_fill_terrain_c()
 ```
